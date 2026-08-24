@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE Conditions & Task Tracker</title>
+<style>
+  :root{
+    --bg:#14161a; --ink:#e9edf3; --muted:#9aa4b2; --edge:#8a94a6;
+    --up:#ffd166; --dn:#ff5fa2;
+    --cb0:#222831;--cs0:#c2cad6;--ct0:#eef1f5;
+    --cb1:#102a44;--cs1:#4aa6ff;--ct1:#d3e8ff;
+    --cb2:#3a2510;--cs2:#ff9e3d;--ct2:#ffe1bf;
+    --cb3:#1e2a33;--cs3:#8fb0c9;--ct3:#d9e7f3;
+    --cb4:#3c1812;--cs4:#ff5f3c;--ct4:#ffcabd;
+    --cb5:#0f2e22;--cs5:#45d68d;--ct5:#c2f4dc;
+    --cb6:#241a3a;--cs6:#b189ff;--ct6:#e3d6ff;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
+
+  /* ---- Tab bar ---- */
+  #tab-bar{
+    display:flex;gap:0;padding:10px 18px 0;border-bottom:1px solid rgba(255,255,255,.1);
+    background:var(--bg);position:sticky;top:0;z-index:100;
+  }
+  .tab-btn{
+    background:none;border:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;
+    padding:8px 20px 10px;cursor:pointer;border-bottom:2px solid transparent;
+    margin-bottom:-1px;letter-spacing:.2px;transition:color .15s,border-color .15s;
+  }
+  .tab-btn:hover{color:var(--ink);}
+  .tab-btn.active{color:var(--ink);border-bottom-color:var(--cs1);}
+
+  /* ---- Tab panels ---- */
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  /* ---- Original page styles ---- */
+  .wrap{padding:14px 18px 30px;}
+  h1{font-size:15px;font-weight:600;margin:0 0 2px;letter-spacing:.2px;}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 12px;}
+  .chart-wrap{position:relative;overflow-x:auto;padding-bottom:6px;}
+  .arrows-svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:1;}
+  .cols-el{display:flex;gap:50px;align-items:flex-start;width:max-content;position:relative;z-index:2;}
+  .col{width:152px;display:flex;flex-direction:column;}
+  .colhead{font-size:11px;font-weight:600;color:var(--muted);text-align:center;
+    margin-bottom:12px;min-height:28px;letter-spacing:.3px;}
+  .nodes{display:flex;flex-direction:column;gap:30px;align-items:stretch;}
+  .node{position:relative;transition:opacity .15s ease;}
+  .box{width:100%;min-height:54px;border-radius:9px;border:1.5px solid;cursor:pointer;
+    font:inherit;font-weight:600;font-size:12.5px;line-height:1.2;display:flex;align-items:center;
+    justify-content:center;gap:6px;text-align:center;padding:7px 9px;position:relative;
+    transition:box-shadow .15s ease;}
+  .box:hover{box-shadow:0 0 0 2px rgba(255,255,255,.08);}
+  .box .count{font-size:9.5px;font-weight:700;border-radius:10px;padding:1px 6px;
+    background:rgba(0,0,0,.28);}
+  .box .car{position:absolute;right:8px;font-size:9px;opacity:.7;transition:transform .3s ease;}
+  .node.open .box .car{transform:rotate(180deg);}
+  .node.cat0 .box{background:var(--cb0);border-color:var(--cs0);color:var(--ct0);}
+  .node.cat1 .box{background:var(--cb1);border-color:var(--cs1);color:var(--ct1);}
+  .node.cat2 .box{background:var(--cb2);border-color:var(--cs2);color:var(--ct2);}
+  .node.cat3 .box{background:var(--cb3);border-color:var(--cs3);color:var(--ct3);}
+  .node.cat4 .box{background:var(--cb4);border-color:var(--cs4);color:var(--ct4);}
+  .node.cat5 .box{background:var(--cb5);border-color:var(--cs5);color:var(--ct5);}
+  .node.cat6 .box{background:var(--cb6);border-color:var(--cs6);color:var(--ct6);}
+  .todo{max-height:0;overflow:hidden;transition:max-height .34s ease;}
+  .todo-inner{margin-top:6px;padding:8px 10px 6px;border-radius:8px;
+    background:#1b1f26;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.45);}
+  .grp{font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0 0 5px;}
+  ul{margin:0;padding:0;list-style:none;}
+  li{position:relative;padding-left:15px;margin:5px 0;font-size:10.5px;line-height:1.34;color:var(--ink);}
+  li::before{content:"";position:absolute;left:2px;top:5px;width:6px;height:6px;border-radius:50%;
+    border:1.4px solid currentColor;opacity:.65;}
+  .box .count.all-done{background:rgba(69,214,141,.22);color:#8ff0bc;}
+  #tab-panel-1 .box .count, #tab-panel-1 .mbox .count{display:none!important;}
+  .task-list{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;}
+  .task-row{border-radius:7px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);
+    padding:7px 8px 6px;border-left:3px solid var(--status-color,var(--muted));}
+  .task-row[data-status="complete"] .task-text{opacity:.55;text-decoration:line-through;}
+  .task-row[data-status="roadblocked"]{background:rgba(255,95,60,.09);}
+  .task-text{font-size:10.5px;line-height:1.34;color:var(--ink);margin-bottom:5px;}
+  .task-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .task-status{font:inherit;font-size:9.5px;background:#1b1f26;color:var(--ink);
+    border:1px solid rgba(255,255,255,.18);border-radius:5px;padding:2px 5px;cursor:pointer;}
+  .task-assignee-input{font:inherit;font-size:9.5px;background:#1b1f26;color:var(--ink);
+    border:1px solid rgba(255,255,255,.18);border-radius:5px;padding:2px 6px;width:92px;
+    min-width:0;flex:1 1 auto;transition:border-color .15s,box-shadow .15s;}
+  .task-assignee-input::placeholder{color:var(--muted);opacity:.75;}
+  .task-assignee-input.needs-name{border-color:var(--dn);box-shadow:0 0 0 1px var(--dn);}
+  .task-del-btn{margin-left:auto;background:none;border:none;color:var(--muted);cursor:pointer;
+    font-size:11px;padding:2px 4px;opacity:.55;line-height:1;flex-shrink:0;transition:opacity .15s,color .15s;}
+  .task-del-btn:hover{opacity:1;color:var(--dn);}
+  .task-del-btn.confirming{opacity:1;color:var(--dn);font-size:9.5px;font-weight:700;
+    background:rgba(255,95,60,.14);border-radius:5px;padding:2px 7px;}
+  .task-warn{font-size:9px;color:var(--dn);margin-top:4px;display:none;}
+  .task-warn.show{display:block;}
+  .task-note-toggle{background:none;border:none;color:var(--muted);font-size:9px;cursor:pointer;
+    padding:3px 0 0;margin:0;text-align:left;display:block;}
+  .task-note-toggle:hover{color:var(--ink);}
+  .task-note-wrap{margin-top:3px;}
+  .task-note{width:100%;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.12);border-radius:5px;
+    color:var(--ink);font:inherit;font-size:10px;line-height:1.3;padding:5px 6px;resize:none;outline:none;
+    box-sizing:border-box;}
+  .task-note::placeholder{opacity:.4;}
+  .task-add-wrap{display:flex;gap:5px;margin-top:8px;}
+  .task-add-input{flex:1;min-width:0;font:inherit;font-size:10.5px;background:rgba(0,0,0,.22);
+    color:var(--ink);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:5px 7px;outline:none;}
+  .task-add-input::placeholder{color:var(--muted);opacity:.7;}
+  .task-add-input:focus{border-color:rgba(255,255,255,.4);}
+  .task-add-btn{background:none;border:1px dashed rgba(255,255,255,.28);color:var(--muted);
+    font:inherit;font-size:10.5px;padding:5px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;
+    transition:border-color .15s,color .15s;}
+  .task-add-btn:hover{border-color:rgba(255,255,255,.55);color:var(--ink);}
+  .empty{font-size:10.5px;color:var(--muted);font-style:italic;}
+  .leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 4px;font-size:12px;color:var(--muted);}
+  .leg span.it{display:flex;align-items:center;gap:6px;}
+  .leg i{width:12px;height:12px;border-radius:3px;flex-shrink:0;display:inline-block;}
+  .hint{font-size:11.5px;color:var(--muted);margin:2px 0 0;}
+  .hint b{font-weight:600;}
+  .misc{margin-top:22px;border-top:1px solid rgba(255,255,255,.09);padding-top:14px;}
+  .misc h2{font-size:12px;font-weight:600;color:var(--muted);margin:0 0 10px;letter-spacing:.3px;
+    text-transform:uppercase;}
+  .misc-row{display:flex;flex-wrap:wrap;gap:14px;}
+  .mcard{width:300px;max-width:100%;}
+  .mbox{width:100%;border-radius:9px;border:1.5px solid;cursor:pointer;font:inherit;font-weight:600;
+    font-size:12.5px;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .mcard.cat0 .mbox{background:var(--cb0);border-color:var(--cs0);color:var(--ct0);}
+  .mcard.cat3 .mbox{background:var(--cb3);border-color:var(--cs3);color:var(--ct3);}
+  .mcard.cat5 .mbox{background:var(--cb5);border-color:var(--cs5);color:var(--ct5);}
+  .mbox .car{font-size:9px;opacity:.7;transition:transform .3s ease;}
+  .mcard.open .mbox .car{transform:rotate(180deg);}
+
+  /* ---- Focus overlay (Tab 2) ---- */
+  .focus-overlay{
+    flex-direction:column;align-items:stretch;
+    min-height:calc(100vh - 42px);padding:16px 18px 40px;background:var(--bg);
+  }
+  .focus-back{
+    background:none;border:1px solid rgba(255,255,255,.18);color:var(--muted);
+    font:inherit;font-size:12px;padding:6px 14px;border-radius:7px;cursor:pointer;
+    align-self:flex-start;margin-bottom:10px;transition:color .15s,border-color .15s;
+  }
+  .focus-back:hover{color:var(--ink);border-color:rgba(255,255,255,.4);}
+  .focus-label{font-size:12px;color:var(--muted);margin-bottom:16px;}
+  .focus-label b{color:var(--ink);}
+  .focus-cols{
+    display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:20px;align-items:start;
+  }
+  .focus-col{display:flex;flex-direction:column;gap:10px;}
+  .focus-col-head{
+    font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
+    color:var(--muted);padding:0 2px 6px;border-bottom:1px solid rgba(255,255,255,.08);
+    margin-bottom:2px;
+  }
+  .up-color{color:var(--up)!important;}
+  .dn-color{color:var(--dn)!important;}
+  /* fcard base */
+  .fcard{border-radius:10px;border:1.5px solid;overflow:hidden;transition:box-shadow .15s;}
+  .fcard-prev,.fcard-next{opacity:.88;}
+  .fcard-prev:hover,.fcard-next:hover{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.1);}
+  .fcard-main{box-shadow:0 0 0 2px rgba(255,255,255,.15);}
+  .fcard.cat0{background:var(--cb0);border-color:var(--cs0);color:var(--ct0);}
+  .fcard.cat1{background:var(--cb1);border-color:var(--cs1);color:var(--ct1);}
+  .fcard.cat2{background:var(--cb2);border-color:var(--cs2);color:var(--ct2);}
+  .fcard.cat3{background:var(--cb3);border-color:var(--cs3);color:var(--ct3);}
+  .fcard.cat4{background:var(--cb4);border-color:var(--cs4);color:var(--ct4);}
+  .fcard.cat5{background:var(--cb5);border-color:var(--cs5);color:var(--ct5);}
+  .fcard.cat6{background:var(--cb6);border-color:var(--cs6);color:var(--ct6);}
+  .fcard-header{
+    display:flex;align-items:center;gap:8px;padding:10px 12px 9px;
+    font-weight:700;font-size:13px;cursor:default;
+  }
+  .fcard-prev .fcard-header,.fcard-next .fcard-header{cursor:pointer;}
+  .fcard-main .fcard-header{font-size:15px;padding:14px 16px 10px;}
+  .fcard-name{flex:1;}
+  .fcard-nav-hint{font-size:9px;opacity:.55;font-weight:400;}
+  .fcard-body{border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);}
+  .iface-section{padding:8px 12px 6px;}
+  .fcard-main .iface-section{padding:10px 16px 8px;}
+  .iface-section+.iface-section{border-top:1px solid rgba(255,255,255,.07);}
+  .iface-section-head{
+    font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.65px;
+    margin-bottom:6px;display:flex;align-items:center;gap:6px;
+  }
+  .iface-section-head.inp-head{color:var(--up);}
+  .iface-section-head.out-head{color:var(--dn);}
+  .iface-section-head.neutral-head{color:var(--muted);}
+  .iface-from{font-size:8.5px;font-weight:400;opacity:.7;text-transform:none;letter-spacing:0;}
+  .iface-list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;}
+  .iface-row{
+    display:flex;align-items:flex-start;gap:6px;
+    background:rgba(255,255,255,.04);border-radius:5px;padding:4px 6px;
+  }
+  .iface-row:hover .iface-del{opacity:.7;}
+  .iface-text{
+    flex:1;background:none;border:none;color:inherit;font:inherit;font-size:11px;
+    line-height:1.35;resize:none;padding:0;outline:none;min-height:1.35em;overflow:hidden;
+  }
+  .iface-text::placeholder{opacity:.38;}
+  .iface-text:focus{background:rgba(255,255,255,.06);border-radius:3px;padding:1px 3px;margin:-1px -3px;}
+  .iface-del{
+    background:none;border:none;color:inherit;opacity:0;cursor:pointer;font-size:13px;
+    padding:0 2px;line-height:1;flex-shrink:0;transition:opacity .15s;
+  }
+  .iface-del:hover{opacity:1!important;}
+  .iface-add{
+    background:none;border:1px dashed rgba(255,255,255,.2);color:var(--muted);
+    font:inherit;font-size:10px;padding:4px 10px;border-radius:5px;cursor:pointer;
+    margin-top:4px;width:100%;text-align:left;transition:border-color .15s,color .15s;
+  }
+  .iface-add:hover{border-color:rgba(255,255,255,.45);color:var(--ink);}
+  .iface-empty{font-size:10px;color:var(--muted);font-style:italic;padding:2px 0;}
+  @keyframes savedflash{0%{opacity:1}100%{opacity:0}}
+  .saved-flash{
+    font-size:10px;color:#45d68d;margin-left:8px;
+    animation:savedflash 1.6s ease forwards;pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<!-- Tab bar -->
+<div id="tab-bar">
+  <button class="tab-btn active" onclick="switchTab(0)">Tasks</button>
+  <button class="tab-btn" onclick="switchTab(1)">Conditions</button>
+</div>
+
+<!-- Tab panels: built by JS -->
+<div id="tab-panel-0" class="tab-panel active"></div>
+<div id="tab-panel-1" class="tab-panel"></div>
+
+<!-- ============================================================
+     FIREBASE SETUP — replace the placeholder values below with
+     the config snippet from your Firebase project (Project
+     Settings > General > Your apps > SDK setup and configuration).
+     This block stands in for Claude's built-in shared storage, so
+     nothing below it needs to change.
+     ============================================================ -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyB03rgAwp48jt2TfQpRX_Gulcd7B3wjm3I",
+    authDomain: "core-tct.firebaseapp.com",
+    projectId: "core-tct",
+    storageBucket: "core-tct.firebasestorage.app",
+    messagingSenderId: "712364619438",
+    appId: "1:712364619438:web:5fb6ae961f64949b125f3f",
+    measurementId: "G-M5Q8QHXPNR"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const _db = firebase.firestore();
+  const _COLLECTION = 'coreTracker';
+
+  // Drop-in replacement for Claude's window.storage.get/set contract,
+  // backed by Firestore instead. Same shape in, same shape out, so the
+  // rest of the app below never needs to know the difference.
+  window.storage = {
+    async get(key, shared){
+      try{
+        const doc = await _db.collection(_COLLECTION).doc(key).get();
+        if(!doc.exists) return null;
+        return { key, value: doc.data().value, shared: !!shared };
+      }catch(e){
+        console.warn('Firestore get failed for', key, e);
+        return null;
+      }
+    },
+    async set(key, value, shared){
+      try{
+        await _db.collection(_COLLECTION).doc(key).set({ value, updatedAt: Date.now() });
+        return { key, value, shared: !!shared };
+      }catch(e){
+        console.warn('Firestore set failed for', key, e);
+        return null;
+      }
+    }
+  };
+</script>
+
+<script>
+function switchTab(i){
+  document.querySelectorAll('.tab-btn').forEach((b,j)=>b.classList.toggle('active',i===j));
+  document.querySelectorAll('.tab-panel').forEach((p,j)=>p.classList.toggle('active',i===j));
+  // redraw arrows for newly visible tab
+  if(tabInstances[i]) tabInstances[i].drawArrows();
+}
+
+// ---- shared data ----
+const DEPS={
+  'System Requirements':[],
+  'Cycle':['System Requirements'],
+  'Sizing':['Cycle'],
+  'Inlet':['Sizing'],
+  'Compressor':['Sizing'],
+  'Combustor':['Compressor'],
+  'Turbine':['Combustor'],
+  'Shaft':['Compressor','Turbine'],
+  'Casing':['Inlet','Compressor','Combustor','Turbine','Shaft'],
+  'Outlet / Nozzle':['Turbine','Casing'],
+  'Stand / Mounts':['Casing'],
+  'Fuel System':['Combustor','Casing'],
+  'Starter':['Compressor','Shaft','Casing'],
+  'Fire Suppression':['Fuel System','Stand / Mounts'],
+  'Control System':['Casing','Combustor','Turbine','Fuel System','Starter'],
+  'Testing & Validation':['Control System','Stand / Mounts','Outlet / Nozzle','Fire Suppression'],
+};
+const COLS=[
+  {l:'Requirements & Cycle', n:['System Requirements','Cycle','Sizing']},
+  {l:'Intake & Compression', n:['Inlet','Compressor']},
+  {l:'Hot Section',          n:['Combustor','Turbine']},
+  {l:'Rotor & Structure',    n:['Shaft','Casing']},
+  {l:'Exhaust & Mounts',     n:['Outlet / Nozzle','Stand / Mounts']},
+  {l:'Engine Systems',       n:['Starter','Fuel System','Fire Suppression']},
+  {l:'Control',              n:['Control System']},
+  {l:'Validation',           n:['Testing & Validation']},
+];
+const CAT={
+  'System Requirements':0,'Cycle':0,'Sizing':0,
+  'Inlet':1,'Compressor':1,'Outlet / Nozzle':1,
+  'Combustor':2,'Turbine':2,
+  'Shaft':3,'Casing':3,'Stand / Mounts':3,
+  'Fuel System':4,
+  'Starter':5,'Control System':5,'Fire Suppression':5,
+  'Testing & Validation':6,
+};
+const CATINFO=[
+  {l:'Foundation'},{l:'Air path'},{l:'Hot section'},{l:'Structure'},
+  {l:'Fuel'},{l:'Control & systems'},{l:'Validation'},
+];
+const TASKS={
+  'System Requirements':[],
+  'Cycle':[],
+  'Sizing':[],
+  'Inlet':[
+    'Interface with starting / fire-extinguishing systems',
+    'Structural analysis',
+    'Component performance — under / nominal / over-expansion (maybe)',
+    'Delrin for manufacturability',
+  ],
+  'Compressor':[
+    'Loop in overall structural balance (case, etc.)',
+    'Loop in turbine aerodynamic considerations',
+    'Detailed CFD & FEM on the impeller',
+    'Evaluate de-swirl vanes (maybe)',
+  ],
+  'Combustor':[
+    'Thermal & structural analysis (OpenFOAM)',
+    'Manufacturing analysis — methods & material selection',
+    'Performance mapping over RPM / mass-flow range',
+  ],
+  'Turbine':[
+    'More empirically-based design refinement',
+    'Detailed structural / thermal / CFD analysis (Ansys & Siemens FEM, CFD)',
+    'Resonance & vibrational check',
+    'Performance mapping over operating range',
+  ],
+  'Shaft':[
+    'Lock combustor / turbine / impeller geometry to finalize shaft (weights, sizes)',
+    'Tune thickness slopes to optimize for vibration',
+    'Run final vibrational FEM; avoid bad natural frequencies',
+  ],
+  'Casing':[
+    'Once final engine size is set: structural, thermal & manufacturing analysis',
+  ],
+  'Outlet / Nozzle':[
+    'Structural, thermal & manufacturing analysis',
+    'Component performance — under / nominal / over-expansion (maybe)',
+    'Verify pressure match; model pressure variation across operating conditions',
+  ],
+  'Stand / Mounts':[
+    'Update stand sizes once sizing is concrete; structural analysis',
+    'Finalize parts list, cost analysis & manufacturing plan',
+    'Incorporate updated face-plate & mounting-plate designs',
+  ],
+  'Fuel System':[
+    'Line sizing, pressure & losses',
+    'Starting-gas (propane / butane) & piping systems',
+    'Plot pressure vs. velocity (Bernoulli) to validate pump / tank selection',
+  ],
+  'Starter':[
+    'High-level design & structural analysis',
+    'Interface with Inlet and impeller',
+    'Motor performance curve (if needed)',
+    'Bridge motor-mount design to inlet geometry (engagement / retraction)',
+  ],
+  'Fire Suppression':[
+    'Define actual system operation (hardware + control system)',
+    'Interface with Inlet and starting system',
+    'Design physical interface for suppression nozzles pointing into the engine',
+    'Integrate servo-actuated handle mechanism',
+  ],
+  'Control System':[
+    'Microcontroller program to simulate the system (isolated environment)',
+    'Hardware instrumentation & power / operational demands',
+    'Data-collection & engine-control dashboard (inspired by Rocket)',
+    'Define engine unit tests (run on every code change)',
+    'Set numerical Go / No-Go thresholds for startup, shutdown & emergency',
+  ],
+  'Testing & Validation':[
+    'Establish testing location / EHS plan',
+    'Integrate sensing, controls & stand for full hot-fire test',
+  ],
+};
+const MISC=[
+  {name:'Bearings', cat:3, tasks:[
+    'Compute thrust & stresses from the final aero / cycle design',
+    'Finalize selection; characterize operational behavior',
+  ]},
+  {name:'General Hardware & Sensing', cat:5, tasks:[
+    'Select hardware; define structural & control-system interfaces',
+    'Sensor read-outs & calibration',
+    'Add thrust sensors (?)',
+    'High-frequency vibration sensors (accelerometer / IMU, piezoelectric)',
+    'Finalize thermocouples (to 1500 K) & pressure transducers (to 5 atm) by accuracy / power',
+  ]},
+  {name:'Project & Admin', cat:0, tasks:[
+    'Populate component sheets with actual CAD dimensions; validate NASA-benchmarked FMEA',
+    'Cost analysis & sponsorship outreach; re-establish contact with Atlas Copco',
+    'Write summary & Gantt chart',
+  ]},
+];
+
+// ---- Resilient storage write helper ----
+// The storage backend occasionally returns a transient error; retry a few
+// times with backoff before giving up quietly (never throw to the console).
+async function storageSetResilient(key, value, shared, retries){
+  retries = retries===undefined ? 4 : retries;
+  for(let attempt=0; attempt<=retries; attempt++){
+    try{
+      const r = await window.storage.set(key, value, shared);
+      if(r) return true;
+    }catch(e){ /* fall through to retry */ }
+    if(attempt<retries){
+      await new Promise(res=>setTimeout(res, 400*(attempt+1)));
+    }
+  }
+  console.warn('Sync to shared storage did not go through after retries for key:', key);
+  return false;
+}
+
+// ---- Task ownership / status / notes ----
+// Shared live across every user with the link and across both tabs.
+const TASK_STORE_KEY = 'jet_task_state_v1';
+const STATUS_DEFS = {
+  unclaimed:   {label:'Unclaimed',   color:'var(--muted)'},
+  in_progress: {label:'In progress', color:'var(--up)'},
+  complete:    {label:'Complete',    color:'#45d68d'},
+  roadblocked: {label:'Roadblocked', color:'var(--dn)'},
+};
+
+let TASKSTATE = {};
+let taskStateReady = false;
+let taskSaveTimer = null;
+let taskSaveInFlight = false;
+let taskSavePending = false;
+
+async function loadTaskState(){
+  try{
+    const r = await window.storage.get(TASK_STORE_KEY, true);
+    return r ? JSON.parse(r.value) : {};
+  }catch(e){ return {}; }
+}
+async function saveTaskState(){
+  if(taskSaveInFlight){ taskSavePending=true; return; }
+  taskSaveInFlight=true;
+  await storageSetResilient(TASK_STORE_KEY, JSON.stringify(TASKSTATE), true);
+  taskSaveInFlight=false;
+  if(taskSavePending){ taskSavePending=false; saveTaskState(); }
+}
+function debouncedTaskSave(){
+  if(taskSaveTimer) clearTimeout(taskSaveTimer);
+  taskSaveTimer = setTimeout(()=>{ saveTaskState(); }, 600);
+}
+
+function nodeTaskKey(node, idx){ return 'n::'+node+'::'+idx; }
+function miscTaskKey(miscName, idx){ return 'm::'+miscName+'::'+idx; }
+
+function getTaskEntry(key){
+  return TASKSTATE[key] || {assignee:'', status:'unclaimed', note:''};
+}
+function setTaskEntry(key, patch){
+  const cur = getTaskEntry(key);
+  TASKSTATE[key] = Object.assign({}, cur, patch);
+  debouncedTaskSave();
+}
+
+// Registries so every rendered copy of a task (it can appear in both tabs)
+// stays in sync the instant anything changes, locally or from another user.
+const taskRowRenderers = {};   // taskKey -> Set of no-arg render fns
+const badgeUpdaters = [];      // array of no-arg fns (one per node/misc per tab)
+
+function registerTaskRow(key, fn){
+  if(!taskRowRenderers[key]) taskRowRenderers[key] = new Set();
+  taskRowRenderers[key].add(fn);
+}
+function registerBadgeUpdater(fn){ badgeUpdaters.push(fn); }
+function syncTaskUI(){
+  Object.values(taskRowRenderers).forEach(fns=>fns.forEach(fn=>{ try{ fn(); }catch(e){} }));
+  badgeUpdaters.forEach(fn=>{ try{ fn(); }catch(e){} });
+}
+
+function waitUntilTaskStateReady(){
+  if(taskStateReady) return Promise.resolve();
+  return new Promise(res=>{
+    const iv=setInterval(()=>{ if(taskStateReady){ clearInterval(iv); res(); } }, 80);
+  });
+}
+
+(async()=>{
+  TASKSTATE = await loadTaskState();
+  taskStateReady = true;
+  syncTaskUI();
+})();
+
+// ---- User-added custom tasks ----
+// Anyone with the link can add a new task to any component or misc card.
+// Stored separately from the built-in TASKS/MISC lists so it survives edits.
+const CUSTOM_TASKS_KEY = 'jet_custom_tasks_v1';
+let CUSTOMTASKS = {};           // owner name -> [{id, text}, ...]
+let customTasksReady = false;
+let customSaveTimer = null;
+let customSaveInFlight = false;
+let customSavePending = false;
+
+async function loadCustomTasks(){
+  try{
+    const r = await window.storage.get(CUSTOM_TASKS_KEY, true);
+    return r ? JSON.parse(r.value) : {};
+  }catch(e){ return {}; }
+}
+async function saveCustomTasks(){
+  if(customSaveInFlight){ customSavePending=true; return; }
+  customSaveInFlight=true;
+  await storageSetResilient(CUSTOM_TASKS_KEY, JSON.stringify(CUSTOMTASKS), true);
+  customSaveInFlight=false;
+  if(customSavePending){ customSavePending=false; saveCustomTasks(); }
+}
+function debouncedCustomSave(){
+  if(customSaveTimer) clearTimeout(customSaveTimer);
+  customSaveTimer=setTimeout(()=>{ saveCustomTasks(); }, 500);
+}
+function customTaskKey(owner, id){ return 'c::'+owner+'::'+id; }
+function getCustomTasks(owner){ return CUSTOMTASKS[owner]||[]; }
+function addCustomTask(owner, text){
+  if(!CUSTOMTASKS[owner]) CUSTOMTASKS[owner]=[];
+  const id = 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  CUSTOMTASKS[owner].push({id, text});
+  debouncedCustomSave();
+  return id;
+}
+
+// One refresher per owner per tab instance, so a task added by anyone
+// (locally or via poll) shows up in every rendered copy of that card.
+const customListRefreshers = {};
+function registerCustomListRefresher(owner, fn){
+  if(!customListRefreshers[owner]) customListRefreshers[owner]=[];
+  customListRefreshers[owner].push(fn);
+}
+function refreshCustomLists(){
+  Object.values(customListRefreshers).forEach(arr=>arr.forEach(fn=>{ try{ fn(); }catch(e){} }));
+}
+
+(async()=>{
+  CUSTOMTASKS = await loadCustomTasks();
+  customTasksReady = true;
+  refreshCustomLists();
+  syncTaskUI();
+})();
+
+// ---- Deleted tasks ----
+// Soft-delete: any task (built-in or user-added) can be removed by anyone.
+// We can't mutate the hardcoded TASKS/MISC arrays, so deletion is tracked as
+// a shared set of hidden task keys instead. Rows check this set and hide
+// themselves; badge counts and empty-state messages exclude hidden keys.
+const DELETED_TASKS_KEY = 'jet_deleted_tasks_v1';
+let DELETEDTASKS = new Set();
+let deletedTasksReady = false;
+let deletedSaveTimer = null;
+let deletedSaveInFlight = false;
+let deletedSavePending = false;
+
+async function loadDeletedTasks(){
+  try{
+    const r = await window.storage.get(DELETED_TASKS_KEY, true);
+    return r ? new Set(JSON.parse(r.value)) : new Set();
+  }catch(e){ return new Set(); }
+}
+async function saveDeletedTasks(){
+  if(deletedSaveInFlight){ deletedSavePending=true; return; }
+  deletedSaveInFlight=true;
+  await storageSetResilient(DELETED_TASKS_KEY, JSON.stringify(Array.from(DELETEDTASKS)), true);
+  deletedSaveInFlight=false;
+  if(deletedSavePending){ deletedSavePending=false; saveDeletedTasks(); }
+}
+function debouncedDeletedSave(){
+  if(deletedSaveTimer) clearTimeout(deletedSaveTimer);
+  deletedSaveTimer=setTimeout(()=>{ saveDeletedTasks(); }, 400);
+}
+function isDeletedTask(key){ return DELETEDTASKS.has(key); }
+function deleteTaskKey(key){
+  DELETEDTASKS.add(key);
+  debouncedDeletedSave();
+  syncTaskUI();
+}
+
+(async()=>{
+  DELETEDTASKS = await loadDeletedTasks();
+  deletedTasksReady = true;
+  syncTaskUI();
+})();
+
+// Poll for edits made by other users (task claims/status/notes, user-added
+// tasks, and deletions). Each row protects itself from being overwritten
+// mid-keystroke, so this is always safe to call.
+setInterval(async ()=>{
+  if(taskStateReady){
+    let remoteTasks=null;
+    try{ remoteTasks = await loadTaskState(); }catch(e){ /* ignore */ }
+    if(remoteTasks && JSON.stringify(remoteTasks)!==JSON.stringify(TASKSTATE)){
+      TASKSTATE = remoteTasks;
+      syncTaskUI();
+    }
+  }
+  if(customTasksReady){
+    let remoteCustom=null;
+    try{ remoteCustom = await loadCustomTasks(); }catch(e){ /* ignore */ }
+    if(remoteCustom && JSON.stringify(remoteCustom)!==JSON.stringify(CUSTOMTASKS)){
+      CUSTOMTASKS = remoteCustom;
+      refreshCustomLists();
+      syncTaskUI();
+    }
+  }
+  if(deletedTasksReady){
+    let remoteDeleted=null;
+    try{ remoteDeleted = await loadDeletedTasks(); }catch(e){ /* ignore */ }
+    if(remoteDeleted){
+      const a=Array.from(remoteDeleted).sort().join('\u0001');
+      const b=Array.from(DELETEDTASKS).sort().join('\u0001');
+      if(a!==b){
+        DELETEDTASKS = remoteDeleted;
+        syncTaskUI();
+      }
+    }
+  }
+}, 6000);
+
+// ---- Build one interactive task row (checkbox-style claim + status + note) ----
+function buildTaskRow(key, text){
+  const row=document.createElement('div');
+  row.className='task-row';
+
+  const label=document.createElement('div');
+  label.className='task-text';
+  label.textContent=text;
+  row.appendChild(label);
+
+  const meta=document.createElement('div');
+  meta.className='task-meta';
+
+  const statusSel=document.createElement('select');
+  statusSel.className='task-status';
+  Object.entries(STATUS_DEFS).forEach(([val,def])=>{
+    const opt=document.createElement('option');
+    opt.value=val;opt.textContent=def.label;
+    statusSel.appendChild(opt);
+  });
+
+  const nameInput=document.createElement('input');
+  nameInput.type='text';
+  nameInput.className='task-assignee-input';
+  nameInput.placeholder='Your name';
+  nameInput.autocomplete='off';
+
+  meta.appendChild(statusSel);
+  meta.appendChild(nameInput);
+  const delBtn=document.createElement('button');
+  delBtn.type='button';
+  delBtn.className='task-del-btn';
+  delBtn.title='Delete task';
+  delBtn.textContent='🗑';
+  meta.appendChild(delBtn);
+  row.appendChild(meta);
+
+  const warnEl=document.createElement('div');
+  warnEl.className='task-warn';
+  warnEl.textContent='Enter your name to claim this task';
+  row.appendChild(warnEl);
+
+  const noteToggle=document.createElement('button');
+  noteToggle.type='button';
+  noteToggle.className='task-note-toggle';
+
+  const noteWrap=document.createElement('div');
+  noteWrap.className='task-note-wrap';
+  const noteArea=document.createElement('textarea');
+  noteArea.className='task-note';
+  noteArea.rows=1;
+  noteArea.placeholder='Add a note / blocker…';
+  noteWrap.appendChild(noteArea);
+
+  row.appendChild(noteToggle);
+  row.appendChild(noteWrap);
+
+  function autosizeNote(){
+    noteArea.style.height='auto';
+    noteArea.style.height=noteArea.scrollHeight+'px';
+  }
+
+  function render(){
+    row.style.display = isDeletedTask(key) ? 'none' : '';
+    const entry=getTaskEntry(key);
+    row.dataset.status=entry.status;
+    row.style.setProperty('--status-color', STATUS_DEFS[entry.status].color);
+    statusSel.value=entry.status;
+    if(document.activeElement!==nameInput){
+      nameInput.value=entry.assignee||'';
+    }
+    if(document.activeElement!==noteArea){
+      noteArea.value=entry.note||'';
+    }
+    const hasNote=!!(entry.note && entry.note.trim());
+    noteToggle.textContent=hasNote?'📝 note':'+ note';
+    if(hasNote || noteWrap.dataset.forceOpen==='1'){
+      noteWrap.style.display='block';
+    } else {
+      noteWrap.style.display='none';
+    }
+    setTimeout(autosizeNote,0);
+  }
+
+  registerTaskRow(key, render);
+  render();
+
+  let delConfirming=false, delConfirmTimer=null;
+  delBtn.addEventListener('click',(e)=>{
+    e.stopPropagation();
+    if(!delConfirming){
+      delConfirming=true;
+      delBtn.textContent='Confirm?';
+      delBtn.classList.add('confirming');
+      delConfirmTimer=setTimeout(()=>{
+        delConfirming=false;
+        delBtn.textContent='🗑';
+        delBtn.classList.remove('confirming');
+      }, 2800);
+      return;
+    }
+    clearTimeout(delConfirmTimer);
+    deleteTaskKey(key);
+  });
+
+  statusSel.addEventListener('change',()=>{
+    const entry=getTaskEntry(key);
+    const newStatus=statusSel.value;
+    const typedName=nameInput.value.trim();
+    if(newStatus!=='unclaimed' && !typedName){
+      // block the claim until a name is actually typed in the field
+      statusSel.value=entry.status;
+      warnEl.classList.add('show');
+      nameInput.classList.add('needs-name');
+      nameInput.focus();
+      return;
+    }
+    warnEl.classList.remove('show');
+    nameInput.classList.remove('needs-name');
+    let assignee = newStatus==='unclaimed' ? '' : typedName;
+    if(newStatus==='unclaimed') nameInput.value='';
+    setTaskEntry(key,{status:newStatus, assignee});
+    syncTaskUI();
+  });
+
+  nameInput.addEventListener('input',()=>{
+    if(nameInput.value.trim()){
+      warnEl.classList.remove('show');
+      nameInput.classList.remove('needs-name');
+    }
+    setTaskEntry(key,{assignee:nameInput.value});
+    syncTaskUI();
+  });
+
+  noteToggle.addEventListener('click',()=>{
+    noteWrap.dataset.forceOpen = noteWrap.style.display==='block' ? '0' : '1';
+    noteWrap.style.display = noteWrap.style.display==='block' ? 'none' : 'block';
+    if(noteWrap.style.display==='block'){ noteArea.focus(); autosizeNote(); }
+  });
+
+  noteArea.addEventListener('input',()=>{
+    autosizeNote();
+    setTaskEntry(key,{note:noteArea.value});
+    syncTaskUI();
+  });
+
+  return row;
+}
+
+// ---- build one tab instance ----
+const tabInstances = [];
+
+function buildTab(panelEl, focusMode) {
+  // pre-compute edges & reverse-deps
+  const dn={};
+  Object.keys(DEPS).forEach(n=>dn[n]=[]);
+  const edges=[];
+  Object.entries(DEPS).forEach(([to,fs])=>fs.forEach(from=>{
+    edges.push({from,to,key:from+'__'+to});
+    dn[from].push(to);
+  }));
+  const nodesAll=Object.keys(DEPS);
+  const colOf={};
+  COLS.forEach((c,ci)=>c.n.forEach(n=>colOf[n]=ci));
+
+  const subHint = focusMode
+    ? 'Flow runs left → right. <b>Hover</b> a box to trace dependencies; <b>click</b> a box to enter focus view. Interface specs you edit here are <b>shared live</b> with anyone who has this link.'
+    : 'Flow runs left → right through the design phases. <b>Hover</b> a box to trace dependencies; <b>click</b> a box to open its remaining tasks.';
+
+  panelEl.innerHTML=`
+    <div class="wrap">
+      <h1>CORE Conditions &amp; Task Tracker</h1>
+      <p class="sub">${subHint}</p>
+      <div class="chart-wrap">
+        <svg class="arrows-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr-${panelEl.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M2 1.5L8 5L2 8.5" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+          </defs>
+          <g class="edge-group"></g>
+        </svg>
+        <div class="cols-el"></div>
+      </div>
+      <div class="leg"></div>
+      <p class="hint">Hover a node — <b style="color:var(--up)">gold arrows</b> = what it depends on (inputs) · <b style="color:var(--dn)">pink arrows</b> = what depends on it (outputs). Number badge = open tasks.</p>
+      <div class="misc">
+        <h2>Miscellaneous &amp; cross-cutting</h2>
+        <div class="misc-row"></div>
+      </div>
+    </div>
+    ${focusMode ? '<div class="focus-overlay" style="display:none"></div>' : ''}`;
+
+  const colsEl=panelEl.querySelector('.cols-el');
+  const svg=panelEl.querySelector('.arrows-svg');
+  const elg=panelEl.querySelector('.edge-group');
+  const chart=panelEl.querySelector('.chart-wrap');
+  const arrId=`arr-${panelEl.id}`;
+
+  const cardEl={},boxEl={},todoEl={};
+
+  COLS.forEach((col,ci)=>{
+    const cd=document.createElement('div');cd.className='col';
+    const hd=document.createElement('div');hd.className='colhead';hd.textContent=(ci+1)+'. '+col.l;cd.appendChild(hd);
+    const nz=document.createElement('div');nz.className='nodes';cd.appendChild(nz);
+    col.n.forEach(node=>{
+      const tasks=TASKS[node]||[];
+      const card=document.createElement('div');card.className='node cat'+(CAT[node]??0);card.dataset.node=node;
+      const box=document.createElement('button');box.className='box';
+      const countEl=document.createElement('span');countEl.className='count';
+      box.innerHTML=`<span>${node}</span>`;
+      box.appendChild(countEl);
+      const car=document.createElement('span');car.className='car';car.textContent='▾';box.appendChild(car);
+
+      const todo=document.createElement('div');todo.className='todo';
+      const inner=document.createElement('div');inner.className='todo-inner';
+      todo.appendChild(inner);
+
+      const grp=document.createElement('div');grp.className='grp';grp.textContent='Remaining tasks';
+      inner.appendChild(grp);
+      const list=document.createElement('div');list.className='task-list';
+      tasks.forEach((t,idx)=>list.appendChild(buildTaskRow(nodeTaskKey(node,idx), t)));
+      inner.appendChild(list);
+
+      const customContainer=document.createElement('div');customContainer.className='task-list custom-tasks';
+      inner.appendChild(customContainer);
+
+      const emptyMsg=document.createElement('div');emptyMsg.className='empty';emptyMsg.textContent='No open tasks logged.';
+      inner.appendChild(emptyMsg);
+
+      function resizeOpenTodo(){
+        if(card.classList.contains('open')) todo.style.maxHeight=todo.scrollHeight+'px';
+      }
+      function renderCustom(){
+        customContainer.innerHTML='';
+        getCustomTasks(node).forEach(item=>{
+          customContainer.appendChild(buildTaskRow(customTaskKey(node,item.id), item.text));
+        });
+        resizeOpenTodo();
+      }
+      registerCustomListRefresher(node, renderCustom);
+      renderCustom();
+
+      const addWrap=document.createElement('div');addWrap.className='task-add-wrap';
+      const addInput=document.createElement('input');addInput.type='text';
+      addInput.className='task-add-input';addInput.placeholder='Add a task…';
+      const addBtn=document.createElement('button');addBtn.type='button';
+      addBtn.className='task-add-btn';addBtn.textContent='+ Add';
+      addWrap.appendChild(addInput);addWrap.appendChild(addBtn);
+      inner.appendChild(addWrap);
+      function submitAdd(){
+        const val=addInput.value.trim();
+        if(!val) return;
+        addCustomTask(node, val);
+        addInput.value='';
+        refreshCustomLists();
+        syncTaskUI();
+      }
+      addBtn.addEventListener('click',submitAdd);
+      addInput.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); submitAdd(); } });
+      addInput.addEventListener('click',e=>e.stopPropagation());
+      addBtn.addEventListener('click',e=>e.stopPropagation());
+
+      card.appendChild(box);card.appendChild(todo);nz.appendChild(card);
+      cardEl[node]=card;boxEl[node]=box;todoEl[node]=todo;
+
+      registerBadgeUpdater(()=>{
+        const visStaticIdx=tasks.map((_,idx)=>idx).filter(idx=>!isDeletedTask(nodeTaskKey(node,idx)));
+        const visCustom=getCustomTasks(node).filter(item=>!isDeletedTask(customTaskKey(node,item.id)));
+        const staticOpen=visStaticIdx.reduce((acc,idx)=>acc+(getTaskEntry(nodeTaskKey(node,idx)).status!=='complete'?1:0),0);
+        const customOpen=visCustom.reduce((acc,item)=>acc+(getTaskEntry(customTaskKey(node,item.id)).status!=='complete'?1:0),0);
+        const open=staticOpen+customOpen;
+        const total=visStaticIdx.length+visCustom.length;
+        countEl.style.display = total>0 ? '' : 'none';
+        countEl.textContent = open>0 ? String(open) : '✓';
+        countEl.classList.toggle('all-done', open===0);
+        emptyMsg.style.display = total===0 ? '' : 'none';
+        resizeOpenTodo();
+      });
+
+      if(focusMode){
+        box.addEventListener('click',async ()=>{ await waitUntilReady(); openFocus(node); });
+      } else {
+        box.addEventListener('click',()=>toggle(node));
+      }
+      card.addEventListener('mouseenter',()=>hov(node));
+      card.addEventListener('mouseleave',out);
+    });
+    colsEl.appendChild(cd);
+  });
+
+  // arrows
+  const pathEl={};
+  edges.forEach(e=>{
+    pathEl[e.key]=document.createElementNS('http://www.w3.org/2000/svg','path');
+    pathEl[e.key].setAttribute('fill','none');
+    pathEl[e.key].setAttribute('marker-end',`url(#${arrId})`);
+    elg.appendChild(pathEl[e.key]);
+  });
+
+  function baseEdgeStyle(p){p.setAttribute('stroke','var(--edge)');p.setAttribute('stroke-opacity','0.28');p.setAttribute('stroke-width','1');}
+
+  function drawArrows(){
+    const base=chart.getBoundingClientRect();
+    const sx0=chart.scrollLeft, sy0=chart.scrollTop;
+    svg.setAttribute('width',chart.scrollWidth);
+    svg.setAttribute('height',chart.scrollHeight);
+    edges.forEach(e=>{
+      const a=boxEl[e.from].getBoundingClientRect(), b=boxEl[e.to].getBoundingClientRect();
+      let d;
+      if(colOf[e.from]===colOf[e.to]){
+        const x1=a.left-base.left+sx0+a.width/2, y1=a.bottom-base.top+sy0;
+        const x2=b.left-base.left+sx0+b.width/2, y2=b.top-base.top+sy0;
+        d=`M${x1},${y1} C${x1},${y1+14} ${x2},${y2-14} ${x2},${y2}`;
+      }else{
+        const x1=a.right-base.left+sx0, y1=a.top-base.top+sy0+a.height/2;
+        const x2=b.left-base.left+sx0, y2=b.top-base.top+sy0+b.height/2;
+        const mx=(x1+x2)/2;
+        d=`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      }
+      pathEl[e.key].setAttribute('d',d);
+    });
+  }
+
+  let raf=null,rafEnd=0;
+  function animateArrows(){
+    rafEnd=performance.now()+420;
+    if(raf)return;
+    const step=()=>{drawArrows();if(performance.now()<rafEnd){raf=requestAnimationFrame(step);}else{raf=null;drawArrows();}};
+    raf=requestAnimationFrame(step);
+  }
+
+  function toggle(node){
+    const card=cardEl[node],todo=todoEl[node];
+    if(card.classList.contains('open')){card.classList.remove('open');todo.style.maxHeight='0';}
+    else{card.classList.add('open');todo.style.maxHeight=todo.scrollHeight+'px';}
+    animateArrows();
+  }
+  function hov(node){
+    const up=new Set(DEPS[node]||[]),dw=new Set(dn[node]||[]);
+    const keep=new Set([node,...up,...dw]);
+    nodesAll.forEach(m=>{cardEl[m].style.opacity=keep.has(m)?'1':'0.2';});
+    edges.forEach(e=>{const p=pathEl[e.key];
+      if(e.to===node&&up.has(e.from)){p.setAttribute('stroke','var(--up)');p.setAttribute('stroke-opacity','0.98');p.setAttribute('stroke-width','2.4');elg.appendChild(p);}
+      else if(e.from===node&&dw.has(e.to)){p.setAttribute('stroke','var(--dn)');p.setAttribute('stroke-opacity','0.98');p.setAttribute('stroke-width','2.4');elg.appendChild(p);}
+      else{p.setAttribute('stroke','var(--edge)');p.setAttribute('stroke-opacity','0.05');p.setAttribute('stroke-width','0.6');}
+    });
+  }
+  function out(){nodesAll.forEach(m=>cardEl[m].style.opacity='1');edges.forEach(e=>baseEdgeStyle(pathEl[e.key]));}
+
+  // legend
+  const leg=panelEl.querySelector('.leg');
+  CATINFO.forEach((c,i)=>{const s=document.createElement('span');s.className='it';
+    s.innerHTML=`<i style="background:var(--cb${i});border:1.4px solid var(--cs${i})"></i>${c.l}`;leg.appendChild(s);});
+
+  // misc dropdowns
+  const miscEl=panelEl.querySelector('.misc-row');
+  MISC.forEach(m=>{
+    const card=document.createElement('div');card.className='mcard cat'+m.cat;
+    const box=document.createElement('button');box.className='mbox';
+    const nameSpan=document.createElement('span');nameSpan.textContent=m.name;
+    const right=document.createElement('span');
+    const countEl=document.createElement('span');
+    countEl.className='count';
+    countEl.style.cssText='font-size:9.5px;background:rgba(0,0,0,.28);border-radius:10px;padding:1px 6px;margin-right:8px';
+    const car=document.createElement('span');car.className='car';car.textContent='▾';
+    right.appendChild(countEl);right.appendChild(car);
+    box.appendChild(nameSpan);box.appendChild(right);
+
+    const todo=document.createElement('div');todo.className='todo';
+    const inner=document.createElement('div');inner.className='todo-inner';
+    const grp=document.createElement('div');grp.className='grp';grp.textContent='Remaining tasks';
+    inner.appendChild(grp);
+    const list=document.createElement('div');list.className='task-list';
+    m.tasks.forEach((t,idx)=>list.appendChild(buildTaskRow(miscTaskKey(m.name,idx), t)));
+    inner.appendChild(list);
+
+    const customContainer=document.createElement('div');customContainer.className='task-list custom-tasks';
+    inner.appendChild(customContainer);
+
+    const emptyMsg=document.createElement('div');emptyMsg.className='empty';emptyMsg.textContent='No open tasks logged.';
+    inner.appendChild(emptyMsg);
+
+    todo.appendChild(inner);
+
+    function resizeOpenTodo(){
+      if(card.classList.contains('open')) todo.style.maxHeight=todo.scrollHeight+'px';
+    }
+    function renderCustom(){
+      customContainer.innerHTML='';
+      getCustomTasks(m.name).forEach(item=>{
+        customContainer.appendChild(buildTaskRow(customTaskKey(m.name,item.id), item.text));
+      });
+      resizeOpenTodo();
+    }
+    registerCustomListRefresher(m.name, renderCustom);
+    renderCustom();
+
+    const addWrap=document.createElement('div');addWrap.className='task-add-wrap';
+    const addInput=document.createElement('input');addInput.type='text';
+    addInput.className='task-add-input';addInput.placeholder='Add a task…';
+    const addBtn=document.createElement('button');addBtn.type='button';
+    addBtn.className='task-add-btn';addBtn.textContent='+ Add';
+    addWrap.appendChild(addInput);addWrap.appendChild(addBtn);
+    inner.appendChild(addWrap);
+    function submitAdd(){
+      const val=addInput.value.trim();
+      if(!val) return;
+      addCustomTask(m.name, val);
+      addInput.value='';
+      refreshCustomLists();
+      syncTaskUI();
+    }
+    addBtn.addEventListener('click',submitAdd);
+    addInput.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); submitAdd(); } });
+
+    registerBadgeUpdater(()=>{
+      const visStaticIdx=m.tasks.map((_,idx)=>idx).filter(idx=>!isDeletedTask(miscTaskKey(m.name,idx)));
+      const visCustom=getCustomTasks(m.name).filter(item=>!isDeletedTask(customTaskKey(m.name,item.id)));
+      const staticOpen=visStaticIdx.reduce((acc,idx)=>acc+(getTaskEntry(miscTaskKey(m.name,idx)).status!=='complete'?1:0),0);
+      const customOpen=visCustom.reduce((acc,item)=>acc+(getTaskEntry(customTaskKey(m.name,item.id)).status!=='complete'?1:0),0);
+      const open=staticOpen+customOpen;
+      const total=visStaticIdx.length+visCustom.length;
+      countEl.textContent = open>0 ? String(open) : '✓';
+      countEl.classList.toggle('all-done', open===0);
+      emptyMsg.style.display = total===0 ? '' : 'none';
+      resizeOpenTodo();
+    });
+
+    box.addEventListener('click',()=>{
+      if(card.classList.contains('open')){card.classList.remove('open');todo.style.maxHeight='0';}
+      else{card.classList.add('open');todo.style.maxHeight=todo.scrollHeight+'px';}
+    });
+    card.appendChild(box);card.appendChild(todo);miscEl.appendChild(card);
+  });
+
+
+  // ---- Focus / Interface-spec view (tab 2 only) ----
+  if(focusMode){
+    const overlay = panelEl.querySelector('.focus-overlay');
+
+    // ---- Shared persistent storage helpers ----
+    // Interface specs are keyed by directed edge: "FROM>>TO"
+    // Value: array of strings (the spec lines)
+    // Stored under one shared key so every user with the link reads/writes
+    // the same live data set.
+    const LS_KEY = 'jet_iface_specs_v1';
+    let specSaveInFlight=false, specSavePending=false;
+    async function loadSpecs(){
+      try{
+        const r = await window.storage.get(LS_KEY, true);
+        return r ? JSON.parse(r.value) : {};
+      }catch(e){ return {}; }
+    }
+    async function saveSpecs(specs){
+      if(specSaveInFlight){ specSavePending=true; return; }
+      specSaveInFlight=true;
+      await storageSetResilient(LS_KEY, JSON.stringify(specs), true);
+      specSaveInFlight=false;
+      if(specSavePending){ specSavePending=false; saveSpecs(SPECS); }
+    }
+    function edgeKey(from,to){ return from+'>>'+to; }
+
+    // ---- Default pre-filled interface specs (edge from→to : [spec lines]) ----
+    // These are loaded ONLY if no saved data exists yet for that edge.
+    const DEFAULT_SPECS = {
+      'System Requirements>>Cycle':[
+        'Thrust target: 50–80 N at design point',
+        'Inlet total temperature T₀₁ (ambient + ram rise)',
+        'Inlet total pressure P₀₁',
+        'Fuel type & LHV (kerosene, JP-8)',
+        'Maximum allowable SFC (specific fuel consumption)',
+        'Operating altitude / ambient pressure range',
+      ],
+      'Cycle>>Sizing':[
+        'Overall pressure ratio (OPR)',
+        'Turbine inlet temperature T₀₄ (design & max)',
+        'Compressor delivery temperature T₀₃',
+        'Mass flow rate ṁ at design point',
+        'Cycle thermal efficiency η_th',
+        'Shaft power split (compressor vs. accessories)',
+      ],
+      'Sizing>>Inlet':[
+        'Capture area A_c required',
+        'Throat Mach number target',
+        'Total pressure recovery coefficient',
+        'Inlet duct length constraint (from engine envelope)',
+      ],
+      'Sizing>>Compressor':[
+        'Stage pressure ratio per stage',
+        'Corrected mass flow ṁ_c',
+        'Compressor inlet radius r₁ (tip & hub)',
+        'Rotational speed N (design RPM)',
+        'Polytropic efficiency target η_p,c',
+      ],
+      'Compressor>>Combustor':[
+        'Compressor exit total pressure P₀₃',
+        'Compressor exit total temperature T₀₃',
+        'Compressor exit swirl angle α₃',
+        'Axial velocity profile at diffuser exit',
+        'Allowable pressure drop ΔP/P₀₃ across combustor',
+      ],
+      'Combustor>>Turbine':[
+        'Turbine inlet total temperature T₀₄ (radial profile)',
+        'Turbine inlet total pressure P₀₄',
+        'Pattern factor / temperature distortion limit',
+        'Combustor exit swirl (should be near-zero)',
+        'NOₓ / CO emissions ceiling',
+      ],
+      'Combustor>>Fuel System':[
+        'Fuel flow rate ṁ_f at design & idle',
+        'Required atomisation pressure drop',
+        'Injector orifice diameter specification',
+        'Pilot / main fuel split ratio',
+      ],
+      'Combustor>>Control System':[
+        'EGT (exhaust gas temperature) limits for control logic',
+        'Lean blowout equivalence ratio φ_LBO',
+        'Ignition energy & spark plug location',
+      ],
+      'Turbine>>Shaft':[
+        'Turbine output torque Q_t at design point',
+        'Axial thrust load F_ax from turbine disk',
+        'Turbine exit total temperature T₀₅',
+        'Blade root bending moment estimate',
+      ],
+      'Turbine>>Casing':[
+        'Turbine tip clearance requirement δ_tip',
+        'Turbine disk outer diameter',
+        'Thermal growth Δr at max T₀₄',
+        'Mounting flange interface geometry',
+      ],
+      'Turbine>>Outlet / Nozzle':[
+        'Nozzle inlet total pressure P₀₅',
+        'Nozzle inlet total temperature T₀₅',
+        'Nozzle inlet swirl angle α₅',
+        'Required exit Mach number for net thrust',
+      ],
+      'Turbine>>Control System':[
+        'Turbine speed N (used for control law)',
+        'Turbine inlet temperature sensor location & range',
+        'Over-speed trip threshold (RPM)',
+      ],
+      'Compressor>>Shaft':[
+        'Compressor torque demand Q_c at design point',
+        'Axial thrust load F_ax from impeller',
+        'Compressor rotor mass & moment of inertia',
+      ],
+      'Shaft>>Casing':[
+        'Bearing span L between supports',
+        'Shaft OD at bearing journals',
+        'Radial load at each bearing station',
+        'Critical speed margins (>20% away from operating range)',
+      ],
+      'Inlet>>Casing':[
+        'Inlet outer diameter for casing bore fit',
+        'Inlet-to-compressor axial length',
+        'Sealing interface specification',
+      ],
+      'Compressor>>Casing':[
+        'Compressor casing bore diameter',
+        'Diffuser scroll outlet flange geometry',
+        'Bleed port location (if any)',
+      ],
+      'Shaft>>Starter':[
+        'Starter engagement torque required at cold start',
+        'Shaft end geometry for drive coupling',
+        'Minimum starter RPM to sustain combustion light-off',
+      ],
+      'Compressor>>Starter':[
+        'Windmill drag torque at cranking speed',
+        'Required crank speed for acceptable compressor delivery',
+      ],
+      'Casing>>Starter':[
+        'Starter motor mount boss geometry on casing',
+        'Engagement / retraction envelope clearance',
+      ],
+      'Casing>>Outlet / Nozzle':[
+        'Rear casing flange ID / OD for nozzle attachment',
+        'Axial load reaction interface',
+      ],
+      'Casing>>Stand / Mounts':[
+        'Mount lug positions & bolt pattern',
+        'Reaction loads: thrust, torque, weight',
+        'Vibration isolation requirement (natural freq. > X Hz)',
+      ],
+      'Casing>>Fuel System':[
+        'Fuel manifold attachment points on casing',
+        'Feed-through boss locations for injector lines',
+      ],
+      'Casing>>Control System':[
+        'Sensor boss locations (pressure taps, thermocouple ports)',
+        'Wiring harness routing envelope',
+      ],
+      'Fuel System>>Fire Suppression':[
+        'Fuel line locations exposed in hot zone',
+        'Maximum fuel pressure at failure mode',
+        'Shutoff valve interface (mechanical or electrical)',
+      ],
+      'Stand / Mounts>>Fire Suppression':[
+        'Suppression nozzle mounting points on stand',
+        'Access envelope for CO₂ / Halon nozzle placement',
+      ],
+      'Fuel System>>Control System':[
+        'Fuel control valve (FCV) actuator interface',
+        'Fuel flow sensor signal spec (0–5 V / pulse)',
+        'Emergency shutoff command interface',
+      ],
+      'Starter>>Control System':[
+        'Starter motor driver voltage & current draw',
+        'Engagement solenoid command interface',
+        'RPM feedback signal from starter encoder',
+      ],
+      'Control System>>Testing & Validation':[
+        'DAQ channels list with range & sample rate',
+        'Go / No-Go parameter thresholds (RPM, EGT, P₀₃)',
+        'Emergency shutdown sequence timing',
+        'Data logging format & storage rate',
+      ],
+      'Stand / Mounts>>Testing & Validation':[
+        'Thrust measurement interface (load cell spec)',
+        'Stand natural frequency (must be < 0.5× idle RPM)',
+        'Safety barrier clearance envelope',
+      ],
+      'Outlet / Nozzle>>Testing & Validation':[
+        'Nozzle exit plane instrumentation rake geometry',
+        'Thrust coefficient C_f verification method',
+      ],
+      'Fire Suppression>>Testing & Validation':[
+        'Fire suppression activation trigger for abort procedure',
+        'System discharge test protocol',
+      ],
+    };
+
+    // Merge defaults into storage on first load
+    async function initDefaults(){
+      const specs = await loadSpecs();
+      let dirty = false;
+      Object.entries(DEFAULT_SPECS).forEach(([k,v])=>{
+        if(specs[k]===undefined){ specs[k]=[...v]; dirty=true; }
+      });
+      if(dirty) await saveSpecs(specs);
+      return specs;
+    }
+
+    let SPECS = {};
+    let specsReady = false;
+    let saveTimer = null;
+    function debouncedSave(){
+      if(saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(()=>{ saveSpecs(SPECS); }, 500);
+    }
+    function waitUntilReady(){
+      if(specsReady) return Promise.resolve();
+      return new Promise(res=>{
+        const iv=setInterval(()=>{ if(specsReady){ clearInterval(iv); res(); } }, 80);
+      });
+    }
+    (async()=>{
+      SPECS = await initDefaults();
+      specsReady = true;
+    })();
+
+    // Poll for changes made by other users. Skips re-render while
+    // someone is actively typing in an open spec field, so it never
+    // clobbers in-progress edits.
+    setInterval(async ()=>{
+      if(!specsReady) return;
+      let remote;
+      try{ remote = await loadSpecs(); }catch(e){ return; }
+      if(JSON.stringify(remote)===JSON.stringify(SPECS)) return;
+      SPECS = remote;
+      const active = document.activeElement;
+      const isTyping = active && active.classList && active.classList.contains('iface-text') && overlay.contains(active);
+      if(!isTyping && currentFocusNode && overlay.style.display!=='none'){
+        openFocus(currentFocusNode);
+      }
+    }, 6000);
+
+    // ---- Transitive predecessors / successors ----
+    function allPreds(node){
+      const visited=new Set();
+      const queue=[...DEPS[node]||[]];
+      while(queue.length){const n=queue.shift();if(!visited.has(n)){visited.add(n);(DEPS[n]||[]).forEach(p=>queue.push(p));}}
+      return visited;
+    }
+    function allSuccs(node){
+      const visited=new Set();
+      const queue=[...(dn[node]||[])];
+      while(queue.length){const n=queue.shift();if(!visited.has(n)){visited.add(n);(dn[n]||[]).forEach(s=>queue.push(s));}}
+      return visited;
+    }
+    // direct predecessors / successors only
+    function directPreds(node){ return DEPS[node]||[]; }
+    function directSuccs(node){ return dn[node]||[]; }
+
+    // ---- Track currently focused node so side cols can live-refresh ----
+    let currentFocusNode = null;
+
+    // ---- Re-render just the left and right side columns ----
+    function refreshSideCols(){
+      if(!currentFocusNode) return;
+      const node = currentFocusNode;
+      const directUp = directPreds(node);
+      const directDn = directSuccs(node);
+
+      const leftCol = overlay.querySelector('.focus-col-left');
+      if(leftCol){
+        leftCol.innerHTML='';
+        const lh=document.createElement('div');
+        lh.className='focus-col-head up-color';
+        lh.textContent=directUp.length?'Immediate inputs':'No inputs';
+        leftCol.appendChild(lh);
+        if(directUp.length){
+          directUp.forEach(p=>leftCol.appendChild(makeSideCard(p,'prev',node)));
+        } else {
+          const e=document.createElement('div');e.className='iface-empty';
+          e.style.padding='8px 2px';e.textContent='Nothing upstream.';leftCol.appendChild(e);
+        }
+      }
+
+      const rightCol = overlay.querySelector('.focus-col-right');
+      if(rightCol){
+        rightCol.innerHTML='';
+        const rh=document.createElement('div');
+        rh.className='focus-col-head dn-color';
+        rh.textContent=directDn.length?'Immediate outputs':'No outputs';
+        rightCol.appendChild(rh);
+        if(directDn.length){
+          directDn.forEach(s=>rightCol.appendChild(makeSideCard(s,'next',node)));
+        } else {
+          const e=document.createElement('div');e.className='iface-empty';
+          e.style.padding='8px 2px';e.textContent='Nothing downstream.';rightCol.appendChild(e);
+        }
+      }
+    }
+
+    // ---- Auto-resize textarea ----
+    function autosize(ta){
+      ta.style.height='auto';
+      ta.style.height=ta.scrollHeight+'px';
+    }
+
+    // ---- Flash "saved" indicator ----
+    function flashSaved(headEl){
+      const old=headEl.querySelector('.saved-flash');
+      if(old)old.remove();
+      const s=document.createElement('span');
+      s.className='saved-flash';s.textContent='saved';
+      headEl.appendChild(s);
+      setTimeout(()=>s.remove(),1700);
+    }
+
+    // ---- Build an editable interface-spec list ----
+    // edgeFrom→edgeTo: the edge whose spec list to edit
+    // headEl: the section head element (for saved flash)
+    // readonly: show items but no edit controls
+    function buildSpecList(edgeFrom, edgeTo, headEl, readonly){
+      const key = edgeKey(edgeFrom, edgeTo);
+      const listEl = document.createElement('div');
+      listEl.className = 'iface-list';
+
+      function renderItems(){
+        listEl.innerHTML='';
+        const items = SPECS[key]||[];
+        if(items.length===0 && readonly){
+          const emp=document.createElement('div');emp.className='iface-empty';
+          emp.textContent='No interface specs yet.';listEl.appendChild(emp);return;
+        }
+        items.forEach((txt,idx)=>{
+          const row=document.createElement('div');row.className='iface-row';
+          const ta=document.createElement('textarea');
+          ta.className='iface-text';ta.rows=1;ta.value=txt;
+          ta.readOnly=!!readonly;
+          ta.placeholder='Add interface parameter…';
+          ta.addEventListener('input',()=>{
+            autosize(ta);
+            SPECS[key][idx]=ta.value;
+            debouncedSave();
+            flashSaved(headEl);
+            refreshSideCols();
+          });
+          ta.addEventListener('focus',()=>autosize(ta));
+          setTimeout(()=>autosize(ta),0);
+          row.appendChild(ta);
+          if(!readonly){
+            const del=document.createElement('button');
+            del.className='iface-del';del.textContent='×';del.title='Remove';
+            del.addEventListener('click',()=>{
+              SPECS[key].splice(idx,1);
+              saveSpecs(SPECS);
+              flashSaved(headEl);
+              renderItems();
+              refreshSideCols();
+            });
+            row.appendChild(del);
+          }
+          listEl.appendChild(row);
+        });
+      }
+
+      renderItems();
+
+      if(!readonly){
+        const addBtn=document.createElement('button');
+        addBtn.className='iface-add';addBtn.textContent='+ Add parameter';
+        addBtn.addEventListener('click',()=>{
+          if(!SPECS[key]) SPECS[key]=[];
+          SPECS[key].push('');
+          saveSpecs(SPECS);
+          renderItems();
+          refreshSideCols();
+          // focus the new textarea
+          const tas=listEl.querySelectorAll('.iface-text');
+          if(tas.length) tas[tas.length-1].focus();
+        });
+        const wrapper=document.createElement('div');
+        wrapper.appendChild(listEl);wrapper.appendChild(addBtn);
+        return wrapper;
+      }
+      return listEl;
+    }
+
+    // ---- Build a side card (prev or next) ----
+    // Shows only the specs relevant to the focused node
+    // For a prev card (upstream node U, focused node F):
+    //   Shows the edge U→F specs as "Outputs to [F]" (read-only mirror)
+    // For a next card (downstream node D, focused node F):
+    //   Shows the edge F→D specs as "Inputs from [F]" (read-only mirror)
+    function makeSideCard(sideNode, role, focusedNode){
+      const cat=CAT[sideNode]??0;
+      const wrap=document.createElement('div');
+      wrap.className=`fcard fcard-${role} cat${cat}`;
+
+      const header=document.createElement('div');
+      header.className='fcard-header';
+      header.innerHTML=`<span class="fcard-name">${sideNode}</span><span class="fcard-nav-hint">click to focus</span>`;
+      header.addEventListener('click',()=>openFocus(sideNode));
+      wrap.appendChild(header);
+
+      const body=document.createElement('div');
+      body.className='fcard-body';
+
+      if(role==='prev'){
+        // edge: sideNode → focusedNode
+        const sec=document.createElement('div');sec.className='iface-section';
+        const sh=document.createElement('div');sh.className='iface-section-head out-head';
+        sh.innerHTML=`Provides to <span class="iface-from">${focusedNode}</span>`;
+        sec.appendChild(sh);
+        sec.appendChild(buildSpecList(sideNode, focusedNode, sh, true));
+        body.appendChild(sec);
+      } else {
+        // edge: focusedNode → sideNode
+        const sec=document.createElement('div');sec.className='iface-section';
+        const sh=document.createElement('div');sh.className='iface-section-head inp-head';
+        sh.innerHTML=`Needs from <span class="iface-from">${focusedNode}</span>`;
+        sec.appendChild(sh);
+        sec.appendChild(buildSpecList(focusedNode, sideNode, sh, true));
+        body.appendChild(sec);
+      }
+
+      wrap.appendChild(body);
+      return wrap;
+    }
+
+    // ---- Build the main (selected) card ----
+    // Groups: for each direct predecessor, show "Inputs from X" (editable)
+    //         for each direct successor,   show "Outputs to Y" (editable)
+    function makeMainCard(node){
+      const cat=CAT[node]??0;
+      const wrap=document.createElement('div');
+      wrap.className=`fcard fcard-main cat${cat}`;
+
+      const header=document.createElement('div');
+      header.className='fcard-header';
+      header.innerHTML=`<span class="fcard-name">${node}</span>`;
+      wrap.appendChild(header);
+
+      const body=document.createElement('div');
+      body.className='fcard-body';
+
+      const preds=directPreds(node);
+      const succs=directSuccs(node);
+
+      if(preds.length===0 && succs.length===0){
+        const sec=document.createElement('div');sec.className='iface-section';
+        sec.innerHTML='<div class="iface-empty">No direct interfaces.</div>';
+        body.appendChild(sec);
+      }
+
+      preds.forEach(from=>{
+        const sec=document.createElement('div');sec.className='iface-section';
+        const sh=document.createElement('div');sh.className='iface-section-head inp-head';
+        sh.innerHTML=`▲ Inputs from <span class="iface-from">${from}</span>`;
+        sec.appendChild(sh);
+        sec.appendChild(buildSpecList(from, node, sh, false));
+        body.appendChild(sec);
+      });
+
+      succs.forEach(to=>{
+        const sec=document.createElement('div');sec.className='iface-section';
+        const sh=document.createElement('div');sh.className='iface-section-head out-head';
+        sh.innerHTML=`▼ Outputs to <span class="iface-from">${to}</span>`;
+        sec.appendChild(sh);
+        sec.appendChild(buildSpecList(node, to, sh, false));
+        body.appendChild(sec);
+      });
+
+      wrap.appendChild(body);
+      return wrap;
+    }
+
+    // ---- Open focus view ----
+    function openFocus(node){
+      currentFocusNode = node;
+      const preds=[...allPreds(node)];
+      const succs=[...allSuccs(node)];
+
+      overlay.innerHTML='';
+      overlay.style.display='flex';
+      panelEl.querySelector('.wrap').style.display='none';
+
+      const backBtn=document.createElement('button');
+      backBtn.className='focus-back';
+      backBtn.textContent='← Back to overview';
+      backBtn.addEventListener('click',()=>{
+        overlay.style.display='none';
+        panelEl.querySelector('.wrap').style.display='';
+      });
+      overlay.appendChild(backBtn);
+
+      const label=document.createElement('div');
+      label.className='focus-label';
+      label.innerHTML=`Interface specifications for <b>${node}</b> &nbsp;·&nbsp; <span style="color:var(--up)">▲ inputs</span> &nbsp; <span style="color:var(--dn)">▼ outputs</span>`;
+      overlay.appendChild(label);
+
+      const cols=document.createElement('div');
+      cols.className='focus-cols';
+
+      const directUp = directPreds(node);
+      const directDn = directSuccs(node);
+
+      // Left: direct predecessors only
+      const leftCol=document.createElement('div');
+      leftCol.className='focus-col focus-col-left';
+      const leftHead=document.createElement('div');
+      leftHead.className='focus-col-head up-color';
+      leftHead.textContent=directUp.length?'Immediate inputs':'No inputs';
+      leftCol.appendChild(leftHead);
+      if(directUp.length){
+        directUp.forEach(p=>leftCol.appendChild(makeSideCard(p,'prev',node)));
+      } else {
+        const e=document.createElement('div');e.className='iface-empty';
+        e.style.padding='8px 2px';e.textContent='Nothing upstream.';leftCol.appendChild(e);
+      }
+
+      // Middle: selected node
+      const midCol=document.createElement('div');
+      midCol.className='focus-col focus-col-mid';
+      const midHead=document.createElement('div');
+      midHead.className='focus-col-head';
+      midHead.textContent='Selected — edit interfaces below';
+      midCol.appendChild(midHead);
+      midCol.appendChild(makeMainCard(node));
+
+      // Right: direct successors only
+      const rightCol=document.createElement('div');
+      rightCol.className='focus-col focus-col-right';
+      const rightHead=document.createElement('div');
+      rightHead.className='focus-col-head dn-color';
+      rightHead.textContent=directDn.length?'Immediate outputs':'No outputs';
+      rightCol.appendChild(rightHead);
+      if(directDn.length){
+        directDn.forEach(s=>rightCol.appendChild(makeSideCard(s,'next',node)));
+      } else {
+        const e=document.createElement('div');e.className='iface-empty';
+        e.style.padding='8px 2px';e.textContent='Nothing downstream.';rightCol.appendChild(e);
+      }
+
+      cols.appendChild(leftCol);
+      cols.appendChild(midCol);
+      cols.appendChild(rightCol);
+      overlay.appendChild(cols);
+    }
+  }
+
+  // initial render
+  edges.forEach(e=>baseEdgeStyle(pathEl[e.key]));
+  window.addEventListener('resize',()=>{
+    nodesAll.forEach(m=>{if(cardEl[m].classList.contains('open'))todoEl[m].style.maxHeight=todoEl[m].scrollHeight+'px';});
+    drawArrows();
+  });
+  chart.addEventListener('scroll',drawArrows);
+  requestAnimationFrame(()=>{drawArrows();setTimeout(drawArrows,60);setTimeout(drawArrows,200);});
+
+  return { drawArrows };
+}
+
+// Build both tabs
+tabInstances.push(buildTab(document.getElementById('tab-panel-0'), false));
+tabInstances.push(buildTab(document.getElementById('tab-panel-1'), true));
+window.addEventListener('load',()=>tabInstances.forEach(t=>t.drawArrows()));
+</script>
+</body>
+</html>
